@@ -52,3 +52,83 @@ class ComboComposicaoTests(TestCase):
         FichaTecnicaItem.objects.create(produto=self.combo, produto_componente=self.combo, quantidade=Decimal('1'))
         _ = self.combo.custo_total  # não levanta RecursionError
         self.assertTrue(True)
+
+
+# ----------------------------------------------------------------------
+# Fotos: redução para WebP (upload e comando otimizar_fotos)
+# ----------------------------------------------------------------------
+import io
+import os
+import shutil
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import override_settings
+from PIL import Image
+
+_MEDIA_TESTE = tempfile.mkdtemp(prefix='lolburger_media_')
+
+
+def _png(lado=2048, cor=(200, 120, 40, 255)):
+    b = io.BytesIO()
+    Image.new('RGBA', (lado, lado), cor).save(b, 'PNG')
+    return b.getvalue()
+
+
+@override_settings(MEDIA_ROOT=_MEDIA_TESTE)
+class FotoProdutoTests(TestCase):
+    def tearDown(self):
+        shutil.rmtree(_MEDIA_TESTE, ignore_errors=True)
+        os.makedirs(_MEDIA_TESTE, exist_ok=True)
+
+    def test_upload_vira_webp_de_ate_800px(self):
+        p = Produto.objects.create(nome='Garen', foto=SimpleUploadedFile('garen.png', _png(), 'image/png'))
+        self.assertTrue(p.foto.name.startswith('produtos/garen'))
+        self.assertTrue(p.foto.name.endswith('.webp'))
+        with Image.open(p.foto.path) as im:
+            self.assertEqual(im.format, 'WEBP')
+            self.assertLessEqual(max(im.size), 800)
+
+    def test_salvar_de_novo_nao_reconverte(self):
+        p = Produto.objects.create(nome='Garen', foto=SimpleUploadedFile('garen.png', _png(), 'image/png'))
+        nome = p.foto.name
+        p.descricao = 'mudou'
+        p.save()
+        self.assertEqual(p.foto.name, nome)
+
+    def _produto_com_png_antigo(self, nome_arquivo='produtos/antigo.png'):
+        caminho = os.path.join(_MEDIA_TESTE, nome_arquivo)
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        with open(caminho, 'wb') as f:
+            f.write(_png())
+        p = Produto.objects.create(nome='Darius')
+        Produto.objects.filter(pk=p.pk).update(foto=nome_arquivo)   # como no banco antigo
+        return p, caminho
+
+    def test_comando_sem_sim_nao_grava(self):
+        p, caminho = self._produto_com_png_antigo()
+        call_command('otimizar_fotos', '--limpar-sobras', stdout=io.StringIO())
+        p.refresh_from_db()
+        self.assertEqual(p.foto.name, 'produtos/antigo.png')
+        self.assertTrue(os.path.exists(caminho))
+
+    def test_comando_converte_e_limpa_sobras(self):
+        p, caminho = self._produto_com_png_antigo()
+        sobra = os.path.join(_MEDIA_TESTE, 'produtos', 'copia_sem_uso.png')
+        with open(sobra, 'wb') as f:
+            f.write(_png(10))
+        call_command('otimizar_fotos', '--sim', '--limpar-sobras', stdout=io.StringIO())
+        p.refresh_from_db()
+        self.assertEqual(p.foto.name, 'produtos/antigo.webp')
+        self.assertTrue(os.path.exists(p.foto.path))
+        self.assertFalse(os.path.exists(caminho))
+        self.assertFalse(os.path.exists(sobra))
+
+    def test_comando_reaponta_banco_antigo_quando_webp_ja_existe(self):
+        # Outro banco (backup) ainda aponta para .png, mas a pasta já tem o .webp
+        p, caminho = self._produto_com_png_antigo()
+        os.replace(caminho, caminho[:-4] + '.webp')
+        call_command('otimizar_fotos', '--sim', stdout=io.StringIO())
+        p.refresh_from_db()
+        self.assertEqual(p.foto.name, 'produtos/antigo.webp')

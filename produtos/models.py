@@ -159,6 +159,15 @@ class Produto(models.Model):
     def __str__(self):
         return self.nome
 
+    def save(self, *args, **kwargs):
+        # Foto recém-enviada (ainda não gravada no disco): reduz para WebP de até 800 px
+        # antes de salvar, para a pasta media não voltar a ter fotos de 8 MB.
+        from .imagens import otimizar_imagem
+        if self.foto and not getattr(self.foto, '_committed', True):
+            otimizada = otimizar_imagem(self.foto.file, self.foto.name)
+            self.foto.save(otimizada.name, otimizada, save=False)
+        super().save(*args, **kwargs)
+
     def _calcular_custo(self, visitados):
         if self.pk in visitados:
             return Decimal('0.00')

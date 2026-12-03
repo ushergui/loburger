@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="pt-br" class="h-full">
 <head>
     <meta charset="UTF-8">
@@ -169,7 +169,7 @@
             </button>
             <div class="flex items-center space-x-3">
                 <!-- Imagem Logo Hextech -->
-                <img src="/media/produtos/logo.png" alt="LOL BURGUER Logo" class="w-9 h-9 object-contain filter drop-shadow-[0_0_8px_rgba(200,170,110,0.5)]">
+                <img src="{% static 'img/logo.png' %}" alt="LOL BURGUER Logo" class="w-9 h-9 object-contain filter drop-shadow-[0_0_8px_rgba(200,170,110,0.5)]">
                 <span class="text-xl font-bold title-hex text-hex_gold tracking-wider">LOL BURGUER</span>
                 <span class="hidden md:inline-block text-xs font-mono uppercase tracking-widest text-hex_blue border border-hex_blue/40 bg-hex_blue/10 px-2 py-0.5 rounded">
                     Gestão Delivery

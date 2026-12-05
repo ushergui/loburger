@@ -140,7 +140,10 @@ STORAGES = {
 }
 
 MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = os.environ.get('LOLBURGUER_MEDIA_ROOT', str(BASE_DIR / 'media'))
+# No servidor (Docker) o Django também entrega as fotos dos produtos, porque o
+# Caddy fica em outro contêiner e não enxerga a pasta. Uso pequeno, interno: ok.
+SERVIR_MEDIA = _env_bool('LOLBURGUER_SERVIR_MEDIA', False)
 
 AUTH_USER_MODEL = 'core.Usuario'
 

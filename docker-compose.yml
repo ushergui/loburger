@@ -1,0 +1,23 @@
+# LOL BURGUER no VPS — fica em /srv/lolburguer
+# Sem "ports:": só o Caddy (rede externa "proxy") enxerga o contêiner.
+services:
+  lolburguer-web:
+    build: .
+    container_name: lolburguer-web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LOLBURGUER_DB_PATH: /app/data/db.sqlite3
+      LOLBURGUER_MEDIA_ROOT: /app/data/media
+      LOLBURGUER_SERVIR_MEDIA: "True"
+      LOLBURGUER_DEBUG: "False"
+      LOLBURGUER_HTTPS: "True"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - proxy
+    mem_limit: 512m
+
+networks:
+  proxy:
+    external: true
